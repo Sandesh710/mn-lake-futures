@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Minnesota Lake Climate Futures</title>
+  <meta name="description" content="Projected changes in lake temperature and ice for 1,925 Minnesota lakes under four climate scenarios, from FLake simulations.">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>Minnesota Lake Climate Futures</h1>
+      <p>How lake temperature and ice are projected to change at 1,925 lakes, 1995–2099</p>
+    </div>
+    <div class="topbar-actions">
+      <button id="toggle-controls" class="btn ghost only-mobile" aria-controls="controls" aria-expanded="false">Controls</button>
+      <button id="open-about" class="btn ghost">About</button>
+    </div>
+  </header>
+
+  <div id="dev-banner" class="banner" hidden></div>
+
+  <main class="layout">
+    <aside id="controls" class="sidebar" aria-label="Map controls">
+      <section class="group">
+        <label for="search" class="label">Find a lake</label>
+        <input id="search" type="search" placeholder="Name, county or 8-digit ID" list="lake-list" autocomplete="off">
+        <datalist id="lake-list"></datalist>
+      </section>
+
+      <section class="group">
+        <span class="label">Map shows</span>
+        <div class="seg" role="radiogroup" id="mode">
+          <button role="radio" data-value="change" aria-checked="true">Projected change</button>
+          <button role="radio" data-value="depth" aria-checked="false">Lake depth</button>
+        </div>
+      </section>
+
+      <div id="climate-controls">
+        <section class="group">
+          <span class="label">Climate scenario</span>
+          <div class="seg seg-4" role="radiogroup" id="scenario"></div>
+          <p class="hint" id="scenario-hint"></p>
+        </section>
+
+        <section class="group">
+          <label for="variable" class="label">Variable</label>
+          <select id="variable"></select>
+          <p class="hint" id="variable-hint"></p>
+        </section>
+
+        <section class="group">
+          <span class="label">Period (change from 1995–2014)</span>
+          <div class="seg" role="radiogroup" id="period"></div>
+        </section>
+      </div>
+
+      <section class="group">
+        <span class="label">Filter lakes</span>
+        <div class="row2">
+          <label>Min depth (m)<input id="f-dmin" type="number" min="0" step="0.5" placeholder="0"></label>
+          <label>Max depth (m)<input id="f-dmax" type="number" min="0" step="0.5" placeholder="any"></label>
+        </div>
+        <fieldset class="checks" id="f-area"><legend>Surface area (km²)</legend></fieldset>
+        <label>County<select id="f-county"><option value="">All counties</option></select></label>
+        <label>Ice-free winters, 2080–2099, at least <output id="f-icefree-out">0%</output>
+          <input id="f-icefree" type="range" min="0" max="100" step="5" value="0">
+        </label>
+        <button id="f-reset" class="btn ghost small">Reset filters</button>
+      </section>
+
+      <section class="group stats" aria-live="polite">
+        <div class="stat"><span id="s-count" class="stat-num">–</span><span class="stat-lbl">lakes shown</span></div>
+        <div class="stat"><span id="s-median" class="stat-num">–</span><span class="stat-lbl" id="s-median-lbl">median change</span></div>
+        <p class="hint" id="s-engine"></p>
+      </section>
+
+      <section class="group">
+        <span class="label">Layers</span>
+        <label class="toggle"><input type="checkbox" id="l-counties"> County summary <span class="tag">live REST service</span></label>
+        <p class="hint" id="county-status"></p>
+      </section>
+    </aside>
+
+    <section class="map-wrap">
+      <div id="map" aria-label="Map of Minnesota lakes"></div>
+    </section>
+
+    <aside id="panel" class="panel" hidden aria-label="Lake details">
+      <div id="panel-body"></div>
+    </aside>
+  </main>
+
+  <dialog id="about">
+    <div class="about-body">
+      <button class="panel-close" id="close-about" aria-label="Close">×</button>
+      <h2>About this explorer</h2>
+      <p>Each lake was simulated with <b>FLake</b>, a one-dimensional lake model with a mixed layer, a thermocline, snow and ice, and bottom-sediment heat exchange, using a Python implementation of the model. Daily weather comes from the <b>GFDL-ESM4</b> climate model (NASA NEX-GDDP-CMIP6, downscaled). Every run starts on 1 January 1950, warms up through 1994, simulates the 1995–2014 baseline, and continues 2015–2099 under each scenario.</p>
+      <h3>What the map shows</h3>
+      <ul>
+        <li><b>Change</b> = mean over the selected period minus the 1995–2014 mean. Periods: near 2020–2040, mid 2050–2070, end 2080–2099.</li>
+        <li><b>Open-water temperature</b>: mean mixed-layer temperature over all ice-free days of the year. A longer ice-free season adds cool spring and autumn days, so this mean can fall even while summers warm.</li>
+        <li><b>Open-water duration</b>: all ice-free days in the calendar year.</li>
+        <li><b>Ice-on / ice-off</b>: start of the first, and end of the last, ice cover lasting 3 or more days (ice ≥ 1 cm), counted per July–June winter. Winters without lasting ice have no dates; they are left out, never counted as zero.</li>
+        <li><b>Extras</b> (ice-cover days, maximum ice thickness, June–August surface temperature) are additional descriptors for this web app and are not part of the model explorer's standard statistics.</li>
+      </ul>
+      <h3>Limits</h3>
+      <p>One climate model and default lake settings. Results are model projections, not observations. Lake depth is the mean depth used by the model.</p>
+      <h3>Run your own experiment</h3>
+      <p>The full model, with adjustable lake settings, runs in your browser through Google Colab: <a href="https://colab.research.google.com/github/Sandesh710/flake-explorer/blob/main/Run_FLake.ipynb" target="_blank" rel="noopener">open FLake Explorer in Colab</a> · <a href="https://github.com/Sandesh710/flake-explorer" target="_blank" rel="noopener">model code</a>.</p>
+      <h3>Data and services</h3>
+      <ul id="services-list"></ul>
+      <h3>Credits</h3>
+      <p>FLake: Dmitrii Mironov and collaborators, German Weather Service (DWD); Mironov (2008), COSMO Technical Report 11, <a href="https://doi.org/10.5676/DWD_pub/nwv/cosmo-tr_11" target="_blank" rel="noopener">doi:10.5676/DWD_pub/nwv/cosmo-tr_11</a>. Climate forcing: Thrasher et al. (2022), NASA NEX-GDDP-CMIP6. Lake outlines: Minnesota DNR. Companion study: Dahal, Ebtehaj, Olmanson and Hondzo, <i>Projected Changes in Thermal Structure and Ice Phenology of Lakes in the Midwestern United States Over the Next Century</i>.</p>
+    </div>
+  </dialog>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
