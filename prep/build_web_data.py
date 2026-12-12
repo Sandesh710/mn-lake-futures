@@ -27,6 +27,7 @@ SHORT = {'open_water_temperature_c': 'owt', 'open_water_days': 'owd', 'ice_on_se
          'extra_summer_surface_temperature_c': 'x_sst'}
 WINDOWS = {'base': (1995, 2014), 'near': (2020, 2040), 'mid': (2050, 2070), 'end': (2080, 2099)}
 TREND = (2015, 2099)
+STATUS = ['complete_ice_season', 'no_persistent_ice', 'persistent_ice_no_breakup', 'incomplete_winter']
 # MN DNR county code = first two ID digits = alphabetical county order; FIPS = 27 + (2*code - 1).
 # Checked against the Esri USA Counties service (all 87 match). The catalogue's CTY_NAME text has
 # typos, so display names come from the code; lakes.csv is not modified.
@@ -109,6 +110,9 @@ def main():
     meta = {'generated_utc': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'forcing_model': 'GFDL-ESM4',
             'scenarios': SCENARIOS, 'metrics': METRICS, 'windows': WINDOWS, 'trend_period': TREND,
             'lakes_total': int(len(cat)), 'lakes_with_results': 0,
+            'layout': {'per_scenario': 'one array per metric in metrics order: [base, d_near, d_mid, d_end, sen], '
+                                        'then [icefree_base, icefree_near, icefree_mid, icefree_end]'},
+            'winter_status_codes': STATUS,
             'notes': 'Equal-weight annual means; undefined ice events omitted. extra_* are web-app extras, '
                      'not accepted explorer statistics. Changes = window mean - 1995-2014 mean.'}
     summary = {}
@@ -133,7 +137,8 @@ def main():
             entry['icefree_share'] = {w: r(icefree_share(d, w)) for w in WINDOWS}
             for w in WINDOWS:
                 row['icefree_' + w] = entry['icefree_share'][w]
-            summary.setdefault(k, {})[s] = entry
+            summary.setdefault(k, {})[s] = [[entry[m][f] for f in ('base', 'd_near', 'd_mid', 'd_end', 'sen')] for m in METRICS] + \
+                [[entry['icefree_share'][w] for w in WINDOWS]]
             rows.append(row)
         meta['lakes_with_results'] = len(summary)
         # yearly trends, chunked
@@ -143,8 +148,8 @@ def main():
             t = {'years': years}
             for s, ds in d.groupby('scenario'):
                 ds = ds.set_index('year').reindex(years)
-                t[s] = {m: [r(v) for v in ds[m].to_numpy(float)] for m in METRICS}
-                t[s]['winter_status'] = ds.winter_status.fillna('').tolist()
+                t[s] = {m: [r(v, 3 if m == 'extra_max_ice_thickness_m' else 2) for v in ds[m].to_numpy(float)] for m in METRICS}
+                t[s]['winter_status'] = [STATUS.index(v) if v in STATUS else None for v in ds.winter_status]
             tchunks.setdefault(k[:2], {})[k] = t
         for cc, obj in tchunks.items():
             (out / 'trends' / (cc + '.json')).write_text(json.dumps(obj, separators=(',', ':')))

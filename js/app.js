@@ -39,14 +39,27 @@
   const areaClass = (a) => { let i = 0; while (i < C.areaBreaks.length && a > C.areaBreaks[i]) i++; return i; };
   const depthColor = (d) => { for (let i = 0; i < C.depthColors.length; i++) if (d <= C.depthBreaks[i + 1]) return C.depthColors[i]; return C.depthColors[C.depthColors.length - 1]; };
 
+  // summary.json stores, per lake and scenario, one array per metric [base, d_near, d_mid, d_end, sen]
+  // (in meta.metrics order) followed by [icefree base, near, mid, end]. Expand on demand.
+  const entryCache = new Map();
+  function entryOf(id, scen) {
+    const key = id + scen; if (entryCache.has(key)) return entryCache.get(key);
+    const a = summary.lakes[id] && summary.lakes[id][scen]; let o = null;
+    if (a) {
+      o = {};
+      summary.meta.metrics.forEach((k, i) => { const v = a[i]; o[k] = { base: v[0], d_near: v[1], d_mid: v[2], d_end: v[3], sen: v[4] }; });
+      const f = a[a.length - 1]; o.icefree_share = { base: f[0], near: f[1], mid: f[2], end: f[3] };
+    }
+    entryCache.set(key, o); return o;
+  }
   function changeOf(id, scen = state.scenario, metric = state.metric, period = state.period) {
-    const e = summary.lakes[id] && summary.lakes[id][scen] && summary.lakes[id][scen][metric];
+    const x = entryOf(id, scen); const e = x && x[metric];
     const v = e ? e['d_' + period] : null;
     return v == null ? null : v * scaleOf(metric);
   }
   function icefreeEnd(id, scen = state.scenario) {
-    const e = summary.lakes[id] && summary.lakes[id][scen];
-    return e && e.icefree_share ? e.icefree_share.end : null;
+    const e = entryOf(id, scen);
+    return e ? e.icefree_share.end : null;
   }
 
   // Fixed class breaks per variable across all scenarios and periods, so colors compare honestly.
@@ -56,8 +69,13 @@
       for (const id in summary.lakes) for (const s of C.scenarios) for (const p of C.periods) {
         const v = changeOf(id, s.key, m.key, p.key); if (v != null) vals.push(Math.abs(v));
       }
-      const top = niceCeil(quantile(vals, 0.95) || 1);
-      scales[m.key] = { top, edges: [-0.6, -0.3, -0.1, 0.1, 0.3, 0.6].map((f) => f * top) };
+      // Nearly all changes point in the warming direction, so: one class for the opposite direction,
+      // a near-zero class, then five equal warming steps sized from the 95th percentile (fixed across
+      // scenarios and periods so colors compare honestly).
+      const step = niceCeil((quantile(vals, 0.95) || 1) / 4);
+      const edges = [-step / 4, step / 4, step, 2 * step, 3 * step, 4 * step];
+      const digits = edges.every((e) => Math.abs(e - Math.round(e)) < 1e-9) ? 0 : edges.every((e) => Math.abs(e * 10 - Math.round(e * 10)) < 1e-6) ? 1 : 2;
+      scales[m.key] = { step, edges, digits };
     }
   }
   function divergingColor(metric, v) {
@@ -140,13 +158,14 @@
     for (let i = C.diverging.length - 1; i >= 0; i--) {
       // edges are in the warming direction; convert back to the variable's own sign for labels
       const a = lo[i] * m.warm, b = hi[i] * m.warm; const [x, y] = a < b ? [a, b] : [b, a];
-      const lbl = !isFinite(x) ? '< ' + signed(y, 1) : !isFinite(y) ? '> ' + signed(x, 1) : signed(x, 1) + ' to ' + signed(y, 1);
+      const d = s.digits;
+      const lbl = !isFinite(x) ? '< ' + signed(y, d) : !isFinite(y) ? '> ' + signed(x, d) : (i === 1 ? 'about 0 (' + signed(x, d) + ' to ' + signed(y, d) + ')' : signed(x, d) + ' to ' + signed(y, d));
       rows.push('<div class="row"><i style="background:' + C.diverging[i] + '"></i>' + lbl + '</div>');
     }
     const per = C.periods.find((p) => p.key === state.period);
     el.innerHTML = '<h4>Change in ' + m.label.toLowerCase() + ' (' + m.unit + ')</h4><div class="hint">' + SCEN[state.scenario].label + ', ' + per.years + ' vs 1995–2014</div>' +
-      rows.join('') + '<div class="row"><i style="background:transparent;border:1px solid #7b878e;border-radius:50%"></i>No result yet</div>' +
-      '<div class="hint" style="margin-top:3px">Red = ' + m.warmWord + ' (warming direction)</div>' + sizes;
+      rows.join('') +
+      '<div class="hint" style="margin-top:3px">Darker red = bigger change toward ' + m.warmWord + ' (the warming direction). Blue = the opposite direction.</div>' + sizes;
   }
 
   // ---------- filtering (local or ArcGIS REST) ----------
@@ -279,10 +298,10 @@
     let html = '<button id="close-panel-2" class="panel-close" aria-label="Close lake details">×</button>' +
       '<h2>' + esc(p.name) + '</h2><p class="sub">' + esc(p.county) + ' County · ID ' + id + (p.outline ? '' : ' · outline unavailable') + '</p>' +
       '<div class="traits">' + traits.map((t) => '<div class="trait"><b>' + t[1] + '</b><span>' + t[0] + '</span></div>').join('') + '</div>';
-    if (!res || !res[state.scenario]) {
+    if (!entryOf(id, state.scenario)) {
       html += '<p class="note">Climate results for this lake are not loaded yet.</p>';
     } else {
-      const r = res[state.scenario];
+      const r = entryOf(id, state.scenario);
       html += '<h3>' + sc.label + ': change from 1995–2014</h3><table class="stats-table"><thead><tr><th>Variable</th><th>1995–2014</th><th>Near</th><th>Mid</th><th>End</th><th>Trend /decade</th></tr></thead><tbody>';
       for (const m of C.metrics) {
         const e = r[m.key]; const k = scaleOf(m.key);
@@ -371,11 +390,12 @@
     });
   }
 
+  const statusName = (c) => (typeof c === 'number' ? (summary.meta.winter_status_codes || [])[c] || '' : c || '');
   async function downloadCsv(id) {
     const t = await getChunk('trends', id); const lake = t && t[id]; if (!lake) return;
     const cols = C.metrics.map((m) => m.key);
     const lines = ['DOWLKNUM,scenario,year,' + cols.join(',') + ',winter_status'];
-    for (const s of C.scenarios) if (lake[s.key]) lake.years.forEach((y, i) => lines.push([id, s.key, y, ...cols.map((c) => (lake[s.key][c][i] == null ? '' : lake[s.key][c][i])), lake[s.key].winter_status[i]].join(',')));
+    for (const s of C.scenarios) if (lake[s.key]) lake.years.forEach((y, i) => lines.push([id, s.key, y, ...cols.map((c) => (lake[s.key][c][i] == null ? '' : lake[s.key][c][i])), statusName(lake[s.key].winter_status[i])].join(',')));
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
     a.download = 'flake_' + id + '_annual.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);

@@ -39,8 +39,8 @@ window.APP_CONFIG = {
     { key: 'extra_summer_surface_temperature_c', warmWord: 'warmer', label: 'Summer surface temperature', unit: '°C', digits: 2, warm: 1, extra: true,
       hint: 'Web-app extra: mean surface temperature, June–August.' }
   ],
-  // Diverging scale, cool (less warming) to warm (more warming); gray midpoint = little change.
-  diverging: ['#2166ac', '#67a9cf', '#d1e5f0', '#efefef', '#fddbc7', '#ef8a62', '#b2182b'],
+  // Change scale: blue = opposite of the warming direction, gray = about zero, then five warming steps (light to dark red).
+  diverging: ['#4393c3', '#efefef', '#fddbc7', '#f4a582', '#d6604d', '#b2182b', '#67001f'],
   depthBreaks: [0, 1, 2, 3, 5, 8, 12, 20, 60],
   depthColors: ['#440154', '#46327e', '#365c8d', '#277f8e', '#1fa187', '#4ac16d', '#a0da39', '#fde725'],
   areaBreaks: [0.5, 2, 10],
