@@ -26,6 +26,7 @@ SHORT = {'open_water_temperature_c': 'owt', 'open_water_days': 'owd', 'ice_on_se
          'ice_off_season_day': 'ioff', 'extra_ice_cover_days': 'x_icd', 'extra_max_ice_thickness_m': 'x_hmax',
          'extra_summer_surface_temperature_c': 'x_sst'}
 WINDOWS = {'base': (1995, 2014), 'near': (2020, 2040), 'mid': (2050, 2070), 'end': (2080, 2099)}
+FUTURE = (2015, 2099)   # same future period as the Colab explorer's statistics table
 TREND = (2015, 2099)
 STATUS = ['complete_ice_season', 'no_persistent_ice', 'persistent_ice_no_breakup', 'incomplete_winter']
 # MN DNR county code = first two ID digits = alphabetical county order; FIPS = 27 + (2*code - 1).
@@ -110,7 +111,7 @@ def main():
     meta = {'generated_utc': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'forcing_model': 'GFDL-ESM4',
             'scenarios': SCENARIOS, 'metrics': METRICS, 'windows': WINDOWS, 'trend_period': TREND,
             'lakes_total': int(len(cat)), 'lakes_with_results': 0,
-            'layout': {'per_scenario': 'one array per metric in metrics order: [base, d_near, d_mid, d_end, sen], '
+            'layout': {'per_scenario': 'one array per metric in metrics order: [base, d_near, d_mid, d_end, sen, d_future(2015-2099), n_base, n_future, n_end], '
                                         'then [icefree_base, icefree_near, icefree_mid, icefree_end]'},
             'winter_status_codes': STATUS,
             'notes': 'Equal-weight annual means; undefined ice events omitted. extra_* are web-app extras, '
@@ -131,13 +132,16 @@ def main():
                     e[w] = r(v); e['n_' + w] = n
                     e['d_' + w] = r(v - base) if v is not None and base is not None else None
                     row['{}_d_{}'.format(SHORT[m], w)] = e['d_' + w]
+                fv = d.loc[d.year.between(*FUTURE), m].to_numpy(float); fv = fv[np.isfinite(fv)]
+                e['fut'] = r(fv.mean()) if len(fv) else None; e['n_fut'] = int(len(fv))
+                e['d_fut'] = r(fv.mean() - base) if len(fv) and base is not None else None
                 e['sen'] = r(sen_slope(d.year, d[m], *TREND))
                 row[SHORT[m] + '_base'] = e['base']; row[SHORT[m] + '_sen'] = e['sen']
                 entry[m] = e
             entry['icefree_share'] = {w: r(icefree_share(d, w)) for w in WINDOWS}
             for w in WINDOWS:
                 row['icefree_' + w] = entry['icefree_share'][w]
-            summary.setdefault(k, {})[s] = [[entry[m][f] for f in ('base', 'd_near', 'd_mid', 'd_end', 'sen')] for m in METRICS] + \
+            summary.setdefault(k, {})[s] = [[entry[m][f] for f in ('base', 'd_near', 'd_mid', 'd_end', 'sen', 'd_fut', 'n_base', 'n_fut', 'n_end')] for m in METRICS] + \
                 [[entry['icefree_share'][w] for w in WINDOWS]]
             rows.append(row)
         meta['lakes_with_results'] = len(summary)

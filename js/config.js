@@ -8,6 +8,7 @@ window.APP_CONFIG = {
   // Public ArcGIS REST service for county boundaries (Esri Living Atlas).
   countiesService: 'https://services.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/USA_Counties_Generalized_Boundaries/FeatureServer/0',
 
+  siteRepo: 'https://github.com/Sandesh710/mn-lake-futures',
   colabUrl: 'https://colab.research.google.com/github/Sandesh710/flake-explorer/blob/main/Run_FLake.ipynb',
   modelRepo: 'https://github.com/Sandesh710/flake-explorer',
 
@@ -20,8 +21,13 @@ window.APP_CONFIG = {
   periods: [
     { key: 'near', label: 'Near', years: '2020–2040' },
     { key: 'mid', label: 'Mid', years: '2050–2070' },
-    { key: 'end', label: 'End', years: '2080–2099' }
+    { key: 'end', label: 'End', years: '2080–2099' },
+    { key: 'fut', label: 'All', years: '2015–2099' }
   ],
+  // Map class breaks for 'Projected value' mode, light to dark.
+  seqWarm: ['#ffeda0', '#fed976', '#feb24c', '#fd8d3c', '#f03b20', '#bd0026', '#800026'],
+  seqIce: ['#deebf7', '#c6dbef', '#9ecae1', '#6baed6', '#4292c6', '#2171b5', '#08306b'],
+  polygonZoom: 11,
   // warm: +1 if an increase is the warming direction, -1 if a decrease is (used for map colors only).
   metrics: [
     { key: 'open_water_temperature_c', warmWord: 'warmer', label: 'Open-water temperature', unit: '°C', digits: 2, warm: 1, sym: 'ΔT',
