@@ -40,5 +40,14 @@ In the repository, open Settings → Pages, choose “Deploy from a branch”, t
 2. Share the layer publicly. Copy its layer URL, which ends in `/FeatureServer/0`.
 3. Paste that URL into `agolLakesLayer` in `js/config.js`. Filters then run as ArcGIS REST queries, and the generated `where` clause appears under the lake count.
 
+## Live model runs (Phase B)
+
+The `service/` folder holds a Docker container built on **pygeoapi** that publishes the lakes as
+**OGC API – Features** and runs FLake on demand through **OGC API – Processes**
+(synchronous or as jobs). Deploy it (see `service/README.md`), then set `flakeService` in
+`js/config.js`. The lake panel then shows **Try your own settings**: change depth, fetch, snow
+retention, snow or sediment modules, or light extinction, and compare your run with the default.
+`prep/build_service_data.py` rebuilds `service/data/lakes.geojson` after the web data change.
+
 ## Credits
 FLake: Dmitrii Mironov and collaborators, German Weather Service (DWD); Mironov (2008), COSMO Technical Report 11, doi:10.5676/DWD_pub/nwv/cosmo-tr_11. Climate forcing: NASA NEX-GDDP-CMIP6 (Thrasher et al. 2022). Lake outlines: Minnesota DNR. County boundaries: Esri Living Atlas, U.S. Census Bureau. Basemaps: Esri, OpenStreetMap contributors.

@@ -8,6 +8,10 @@ window.APP_CONFIG = {
   // Public ArcGIS REST service for county boundaries (Esri Living Atlas).
   countiesService: 'https://services.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/USA_Counties_Generalized_Boundaries/FeatureServer/0',
 
+  // Phase B: base URL of the pygeoapi FLake service (OGC API - Features + Processes), e.g.
+  // 'https://mn-lake-flake.onrender.com'. Leave null to hide the 'Try your own settings' section.
+  flakeService: null,
+
   siteRepo: 'https://github.com/Sandesh710/mn-lake-futures',
   colabUrl: 'https://colab.research.google.com/github/Sandesh710/flake-explorer/blob/main/Run_FLake.ipynb',
   modelRepo: 'https://github.com/Sandesh710/flake-explorer',

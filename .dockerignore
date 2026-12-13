@@ -1,0 +1,3 @@
+# Docker build context: only the service folder is needed.
+*
+!service/

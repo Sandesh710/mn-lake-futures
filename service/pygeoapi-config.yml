@@ -1,0 +1,84 @@
+# pygeoapi configuration for the Minnesota Lake Climate Futures service.
+# Environment variables are filled in at start-up (see start.sh).
+server:
+    bind:
+        host: 0.0.0.0
+        port: 80
+    url: ${PYGEOAPI_SERVER_URL:-http://localhost:8080}
+    mimetype: application/json; charset=UTF-8
+    encoding: utf-8
+    gzip: true
+    language: en-US
+    cors: true
+    pretty_print: false
+    limits:
+        default_items: 50
+        max_items: 2000
+    map:
+        url: https://tile.openstreetmap.org/{z}/{x}/{y}.png
+        attribution: '&copy; <a href="https://openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+    # Job manager: enables asynchronous execution (/jobs) as well as synchronous runs.
+    manager:
+        name: TinyDB
+        connection: /tmp/pygeoapi-jobs.db
+        output_dir: /tmp/
+    ogc_schemas_location: /schemas.opengis.net
+
+logging:
+    level: INFO
+
+metadata:
+    identification:
+        title: Minnesota Lake Climate Futures - FLake service
+        description: OGC API - Features for 1,925 Minnesota lakes and OGC API - Processes to run the FLake lake model for any of them under CMIP6 climate scenarios.
+        keywords:
+            - lakes
+            - lake ice
+            - climate change
+            - FLake
+            - Minnesota
+        keywords_type: theme
+        terms_of_service: https://creativecommons.org/licenses/by/4.0/
+        url: https://github.com/Sandesh710/mn-lake-futures
+    license:
+        name: CC-BY 4.0 license
+        url: https://creativecommons.org/licenses/by/4.0/
+    provider:
+        name: Sandesh Dahal, University of Minnesota
+        url: https://github.com/Sandesh710/mn-lake-futures
+    contact:
+        name: Dahal, Sandesh
+        position: Graduate researcher
+        country: United States
+        url: https://github.com/Sandesh710
+        role: pointOfContact
+
+resources:
+    lakes:
+        type: collection
+        title: Minnesota lakes simulated with FLake
+        description: One point per lake with physical traits, the model's default settings, 1995-2014 baselines and 2080-2099 changes for each SSP scenario (GFDL-ESM4 forcing).
+        keywords:
+            - lakes
+            - Minnesota
+        links:
+            - type: text/html
+              rel: canonical
+              title: Web map
+              href: https://sandesh710.github.io/mn-lake-futures/
+              hreflang: en-US
+        extents:
+            spatial:
+                bbox: [-97.3, 43.4, -89.4, 49.4]
+                crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+        providers:
+            - type: feature
+              name: GeoJSON
+              data: /srv/flake/data/lakes.geojson
+              id_field: id
+              title_field: name
+
+    flake-lake-simulation:
+        type: process
+        processor:
+            name: flake_service.process.FLakeProcessor

@@ -22,7 +22,8 @@
     mode: 'change', scenario: 'ssp245', metric: 'open_water_days', period: 'end', yearly: true,
     hidden: new Set(),        // scenarios hidden in the lake chart
     filters: { dmin: null, dmax: null, areas: new Set([0, 1, 2, 3]), county: '' },
-    selected: null
+    selected: null,
+    exp: { form: {}, result: null, busy: false, status: '', error: '' }   // live FLake runs (Phase B)
   };
   let lakes = [];
   let byId = {};
@@ -485,11 +486,13 @@
       const m = METRIC[state.metric];
       html += '<h3>Every year, 1995–2099</h3>' +
         '<div class="chart-tabs" role="radiogroup" aria-label="Chart variable">' + C.metrics.map((x) => '<button role="radio" data-metric="' + x.key + '" aria-checked="' + (x.key === state.metric) + '">' + x.short + '</button>').join('') + '</div>' +
-        '<div class="chart-tools"><div class="chart-legend">' + C.scenarios.map((x) => '<button data-toggle="' + x.key + '" aria-checked="' + (x.key === state.scenario) + '" title="Show or hide ' + x.label + '" style="opacity:' + (state.hidden.has(x.key) ? 0.4 : 1) + '"><i style="background:' + x.color + ';height:' + (x.key === state.scenario ? 4 : 2.5) + 'px"></i>' + x.label + '</button>').join('') + '</div>' +
+        '<div class="chart-tools"><div class="chart-legend">' + C.scenarios.map((x) => '<button data-toggle="' + x.key + '" aria-checked="' + (x.key === state.scenario) + '" title="Show or hide ' + x.label + '" style="opacity:' + (state.hidden.has(x.key) ? 0.4 : 1) + '"><i style="background:' + x.color + ';height:' + (x.key === state.scenario ? 4 : 2.5) + 'px"></i>' + x.label + '</button>').join('') +
+        (state.exp.result && state.exp.result.lake.id === id && state.exp.result.scenario === state.scenario ? '<span class="you"><i></i>Your settings</span>' : '') + '</div>' +
         '<div class="seg mini" role="radiogroup" id="yearly"><button role="radio" data-value="1" aria-checked="' + state.yearly + '">Yearly + trend</button><button role="radio" data-value="0" aria-checked="' + !state.yearly + '">Trend only</button></div></div>' +
         '<div class="chart-box"><canvas id="lake-chart" role="img"></canvas></div>' +
         '<p class="chart-cap">Lines: 11-year running mean for each scenario. Dots: single years for ' + sc.label + '. Dashed: 1995–2014 average. ' + esc(m.def) + '</p>';
 
+      if (C.flakeService) html += experimentHtml(id, r, per);
       html += '<details class="more"><summary>More indicators (web-app extras)</summary><dl class="kv">' + EXTRA.map((x) => {
         const e = r[x.key]; const k = scaleOf(x.key); const dv = e['d_' + per];
         return '<dt title="' + esc(x.def) + '">' + x.name + '</dt><dd>' + showValue(x.key, e.base == null ? null : e.base * k, x.digits) + ' → ' + (dv == null ? '–' : showValue(x.key, (e.base + dv) * k, x.digits)) + '</dd>';
@@ -518,9 +521,125 @@
         state.hidden.has(k) ? state.hidden.delete(k) : state.hidden.add(k); b.style.opacity = state.hidden.has(k) ? 0.4 : 1; drawChart(id);
       }));
       $('yearly').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { state.yearly = b.dataset.value === '1'; setSeg($('yearly'), b.dataset.value); drawChart(id); }));
+      if (C.flakeService) wireExperiment(id);
       drawChart(id);
     }
   }
+  // ---------- Phase B: run FLake live through the OGC API - Processes service ----------
+  const svc = (path) => C.flakeService.replace(/\/$/, '') + path;
+  const featureCache = {};
+  // Lake defaults come from the service's OGC API - Features collection.
+  function lakeFeature(id) {
+    if (!featureCache[id]) featureCache[id] = fetch(svc('/collections/lakes/items/' + id + '?f=json')).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    return featureCache[id];
+  }
+  function expForm(id) {
+    const p = byId[id].props;
+    if (!state.exp.form[id]) state.exp.form[id] = { depth: p.depth_m, fetchKm: p.fetch_m == null ? null : p.fetch_m / 1000, retention: null, snow: true, sediments: true, kdMode: 'supplied', kd: p.kd_m };
+    return state.exp.form[id];
+  }
+  function experimentHtml(id, r, per) {
+    const f = expForm(id); const x = state.exp.result; const P = PERIOD[per];
+    const have = x && x.lake.id === id && x.scenario === state.scenario;
+    let h = '<section class="exp"><div class="exp-head"><h3>Try your own settings</h3><span class="tag">live FLake run</span></div>' +
+      '<p class="note" style="margin-top:0">Change this lake and rerun the model from 1950 to 2099 under <b>' + SCEN[state.scenario].label + '</b>. The run happens on our server through an OGC API – Processes service and usually takes 10–30 seconds.</p>' +
+      '<div class="exp-grid">' +
+      '<label>Mean depth (m)<input type="number" id="x-depth" min="0.5" max="100" step="0.1" value="' + fmt(f.depth, 2) + '"></label>' +
+      '<label>Fetch (km)<input type="number" id="x-fetch" min="0.01" max="100" step="0.01" value="' + (f.fetchKm == null ? '' : fmt(f.fetchKm, 3)) + '"></label>' +
+      '<label>Snow retention (0–1)<input type="number" id="x-ret" min="0" max="1" step="0.01" value="' + (f.retention == null ? '' : fmt(f.retention, 3)) + '" placeholder="default"></label>' +
+      '<label>Light extinction<select id="x-kdmode"><option value="supplied"' + (f.kdMode === 'supplied' ? ' selected' : '') + '>Daily values (default)</option><option value="constant"' + (f.kdMode === 'constant' ? ' selected' : '') + '>Constant value</option></select></label>' +
+      '<label class="' + (f.kdMode === 'constant' ? '' : 'off') + '" id="x-kd-wrap"><span>Constant k<sub>d</sub> (m⁻¹)</span><input type="number" id="x-kd" min="0.05" max="20" step="0.01" value="' + fmt(f.kd, 2) + '"></label>' +
+      '<div class="exp-toggles"><label class="toggle"><input type="checkbox" id="x-snow"' + (f.snow ? ' checked' : '') + '> Snow on ice</label>' +
+      '<label class="toggle"><input type="checkbox" id="x-sed"' + (f.sediments ? ' checked' : '') + '> Sediment heat</label></div></div>' +
+      '<div class="exp-actions"><button class="btn primary" id="x-run"' + (state.exp.busy ? ' disabled' : '') + '>' + (state.exp.busy ? '<span class="spinner sm"></span>Running…' : 'Run FLake') + '</button>' +
+      '<button class="btn" id="x-reset"' + (state.exp.busy ? ' disabled' : '') + '>Lake defaults</button></div>' +
+      '<p class="exp-status' + (state.exp.error ? ' err' : '') + '" id="x-status" aria-live="polite">' + esc(state.exp.error || state.exp.status) + '</p>';
+    if (have) {
+      const rows = MAIN.map((m) => {
+        const k = scaleOf(m.key); const e = r[m.key]; const d0 = e['d_' + per] == null ? null : e['d_' + per] * k;
+        const s = x.statistics[m.key]; const d1 = s['d_' + per] == null ? null : s['d_' + per] * k;
+        return '<tr><td>' + m.name + '</td><td>' + badge(m.key, d0) + '</td><td>' + badge(m.key, d1) + '</td></tr>';
+      }).join('');
+      const NAMES = { mean_depth_m: 'mean depth', fetch_m: 'fetch', snow_retention: 'snow retention', snow: 'snow switched off', sediments: 'sediment heat switched off', light_extinction_m_inv: 'constant light extinction' };
+      const changed = x.settings.changed.length ? x.settings.changed.map((c) => NAMES[c] || c).join(', ') : 'nothing (same settings as the map)';
+      h += '<table class="exp-table"><thead><tr><th>Change, ' + P.years + ' vs 1995–2014</th><th>Default</th><th>Your settings</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+        '<p class="note">Changed: ' + esc(changed) + '. The dashed navy line in the chart above is your run (11-year mean). Run time ' + x.provenance.runtime_seconds + ' s.</p>';
+    }
+    return h + '</section>';
+  }
+  function readForm(id) {
+    const f = expForm(id); const num = (el) => (el.value === '' ? null : +el.value);
+    f.depth = num($('x-depth')); f.fetchKm = num($('x-fetch')); f.retention = num($('x-ret'));
+    f.kdMode = $('x-kdmode').value; f.kd = num($('x-kd')); f.snow = $('x-snow').checked; f.sediments = $('x-sed').checked;
+    return f;
+  }
+  function wireExperiment(id) {
+    lakeFeature(id).then((ft) => {    // fill model defaults from OGC API - Features
+      const f = expForm(id); if (!ft || f.filled) return; f.filled = true;
+      const q = ft.properties; f.fetchKm = q.fetch_m / 1000; f.retention = q.snow_retention; f.kd = q.kd_median_m_inv;
+      f.defaults = { depth: q.mean_depth_m, fetchKm: q.fetch_m / 1000, retention: q.snow_retention, kd: q.kd_median_m_inv };
+      if (state.selected === id && $('x-fetch')) { $('x-fetch').value = fmt(f.fetchKm, 3); $('x-ret').value = fmt(f.retention, 3); $('x-kd').value = fmt(f.kd, 2); }
+    });
+    ['x-depth', 'x-fetch', 'x-ret', 'x-kd', 'x-snow', 'x-sed'].forEach((k) => $(k).addEventListener('change', () => readForm(id)));
+    $('x-kdmode').addEventListener('change', () => { readForm(id); $('x-kd-wrap').classList.toggle('off', $('x-kdmode').value !== 'constant'); });
+    $('x-reset').onclick = () => {
+      const f = expForm(id); const d = f.defaults || {};
+      Object.assign(f, { depth: d.depth || byId[id].props.depth_m, fetchKm: d.fetchKm != null ? d.fetchKm : f.fetchKm, retention: d.retention != null ? d.retention : null, kd: d.kd != null ? d.kd : f.kd, kdMode: 'supplied', snow: true, sediments: true });
+      state.exp.error = ''; renderPanel(id);
+    };
+    $('x-run').onclick = () => runExperiment(id);
+  }
+  function setExpStatus(text, isError) {
+    state.exp.status = isError ? '' : text; state.exp.error = isError ? text : '';
+    const el = $('x-status'); if (el) { el.textContent = text; el.classList.toggle('err', !!isError); }
+  }
+  const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+  async function runExperiment(id) {
+    const f = readForm(id); const d = f.defaults || {};
+    const inputs = { lake_id: id, scenario: state.scenario };
+    const differs = (a, b, tol) => a != null && (b == null || Math.abs(a - b) > tol);
+    if (differs(f.depth, d.depth != null ? d.depth : byId[id].props.depth_m, 0.005)) inputs.mean_depth_m = f.depth;
+    if (differs(f.fetchKm, d.fetchKm, 0.0005)) inputs.fetch_m = f.fetchKm * 1000;
+    if (differs(f.retention, d.retention, 0.0005)) inputs.snow_retention = f.retention;
+    if (!f.snow) inputs.snow = false;
+    if (!f.sediments) inputs.sediments = false;
+    if (f.kdMode === 'constant' && f.kd != null) inputs.light_extinction_m_inv = f.kd;
+    state.exp.busy = true; state.exp.error = ''; renderPanel(id);
+    const t0 = Date.now(); const tick = setInterval(() => setExpStatus('Running FLake for ' + byId[id].props.name + '… ' + Math.round((Date.now() - t0) / 1000) + ' s'), 1000);
+    try {
+      setExpStatus('Sending the job to the FLake service…');
+      const r = await fetch(svc('/processes/flake-lake-simulation/execution'), {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'respond-async' }, body: JSON.stringify({ inputs }) });
+      let out;
+      if (r.status === 201 || r.status === 202) {
+        // OGC API - Processes asynchronous pattern: poll /jobs/{jobId}, then read /jobs/{jobId}/results.
+        const loc = r.headers.get('Location') || ''; const jobId = (loc.match(/jobs\/([^/?#]+)/) || [])[1];
+        if (!jobId) throw new Error('the service did not return a job location');
+        for (let i = 0; i < 180; i++) {
+          await sleep(i < 5 ? 1500 : 3000);
+          const j = await (await fetch(svc('/jobs/' + jobId + '?f=json'))).json();
+          if (j.status === 'successful') break;
+          if (j.status === 'failed' || j.status === 'dismissed') throw new Error(j.message || 'the run failed');
+          if (i === 179) throw new Error('the run took too long');
+        }
+        out = await (await fetch(svc('/jobs/' + jobId + '/results?f=json'))).json();
+      } else {
+        out = await r.json();
+        if (!r.ok) throw new Error(out.description || 'HTTP ' + r.status);
+      }
+      const value = out.value || (out.simulation && out.simulation.value) || out;
+      if (!value || !value.statistics) throw new Error(out.description || 'unexpected response');
+      state.exp.result = value;
+      setExpStatus('Done in ' + Math.round((Date.now() - t0) / 1000) + ' s.');
+    } catch (err) {
+      setExpStatus('Could not run FLake: ' + err.message + '. The service may be waking up; please try again in a minute.', true);
+    } finally {
+      clearInterval(tick); state.exp.busy = false;
+      if (state.selected === id) renderPanel(id);
+    }
+  }
+  // Wake a sleeping free-tier host as soon as the page opens.
+  function pingService() { if (C.flakeService) fetch(svc('/processes/flake-lake-simulation?f=json')).catch(() => {}); }
 
   // Shaded reference windows, as in FLake Explorer's annual figures.
   const windowPlugin = {
@@ -563,6 +682,13 @@
       datasets.push({ label: s.label, borderColor: sel ? s.color : rgba(s.color, 0.6), backgroundColor: s.color, borderWidth: sel ? 3 : 1.8,
         pointRadius: 0, pointHoverRadius: 4, pointHitRadius: 6, spanGaps: false, tension: 0.35, cubicInterpolationMode: 'monotone',
         data: lake.years.map((y, i) => ({ x: y, y: smooth(raw)[i] })), order: sel ? 0 : 1 });
+    }
+    const x = state.exp.result;
+    if (x && x.lake.id === id && x.scenario === state.scenario && x.annual[m.key]) {
+      const ys = smooth(x.annual[m.key].map((v) => (v == null ? null : v * k)));
+      datasets.push({ label: 'Your settings', borderColor: '#0b2545', backgroundColor: '#0b2545', borderWidth: 2.6, borderDash: [7, 4],
+        pointRadius: 0, pointHoverRadius: 4, pointHitRadius: 6, tension: 0.35, cubicInterpolationMode: 'monotone', order: -1,
+        data: x.years.map((y, i) => ({ x: y, y: ys[i] })) });
     }
     if (base != null) datasets.push({ label: '1995–2014 average', borderColor: '#566575', borderDash: [5, 4], borderWidth: 1.2, pointRadius: 0, pointHitRadius: 0,
       data: [{ x: 1995, y: base }, { x: 2099, y: base }], order: 2, ref: true });
@@ -674,6 +800,7 @@
     $('services-list').innerHTML =
       '<li>County boundaries, queried live: <code>' + esc(C.countiesService) + '/query</code></li>' +
       (C.agolLakesLayer ? '<li>Lake results, hosted feature layer queried with ArcGIS REST: <code>' + esc(C.agolLakesLayer) + '</code></li>' : '<li>Lake results: static GeoJSON/JSON files in this site\'s <code>data/</code> folder.</li>') +
+      (C.flakeService ? '<li>Live model runs: pygeoapi (OGC API – Processes <code>' + esc(C.flakeService) + '/processes/flake-lake-simulation</code>) and lake defaults from OGC API – Features (<code>/collections/lakes</code>), in a Docker container.</li>' : '') +
       '<li>Basemaps: Esri Light Gray Canvas, Topographic and World Imagery (ArcGIS tile services); OpenStreetMap.</li>';
   }
   function closeMobileControls() { $('controls').classList.remove('open'); $('toggle-controls').setAttribute('aria-expanded', 'false'); }
@@ -721,7 +848,7 @@
         : 'Development data: climate results are loaded for ' + n + ' of ' + lakes.length.toLocaleString() + ' lakes.';
     }
     if (n === 0) state.mode = 'depth';
-    buildScales(); initMap(); makeMarkers(); initControls();
+    buildScales(); initMap(); makeMarkers(); initControls(); pingService();
     fitState(false);
     await applyFilters();
     $('loading').hidden = true;

@@ -242,6 +242,27 @@ label.toggle { flex-direction: row !important; align-items: center; gap: 7px; }
 .note.warn { background: #fff7e8; border-radius: 9px; padding: 8px 10px; color: #7a4a00; }
 .panel .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 
+.exp { margin-top: 18px; border: 1.5px solid #cfe0ee; border-radius: 14px; padding: 12px 14px 12px; background: linear-gradient(180deg, #f4f9fd, #fff 70%); }
+.exp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.exp-head h3 { margin: 0 !important; }
+.exp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; margin-top: 10px; }
+.exp-grid label { display: flex; flex-direction: column; gap: 3px; font-size: .74rem; color: var(--ink-2); font-weight: 500; }
+.exp-grid label.off { opacity: .4; pointer-events: none; }
+.exp-grid input[type=number], .exp-grid select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-size: .84rem; color: var(--ink); width: 100%; }
+.exp-toggles { grid-column: 1 / -1; display: flex; gap: 16px; }
+.exp-toggles label { flex-direction: row; align-items: center; gap: 6px; font-size: .8rem; color: var(--ink); }
+.exp-actions { display: flex; gap: 8px; margin-top: 12px; }
+.exp-actions .btn:disabled { opacity: .7; cursor: progress; }
+.spinner.sm { width: 14px; height: 14px; border-width: 2px; border-color: rgba(255,255,255,.35); border-top-color: #fff; }
+.exp-status { font-size: .76rem; color: var(--ink-2); margin: 8px 0 0; min-height: 1em; }
+.exp-status.err { color: #a3361f; }
+.exp-table { width: 100%; border-collapse: collapse; font-size: .76rem; margin-top: 8px; }
+.exp-table th { text-align: left; font-weight: 600; color: var(--ink-2); font-size: .7rem; padding: 4px 4px; border-bottom: 1px solid var(--line); }
+.exp-table td { padding: 5px 4px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.exp-table .badge { margin-top: 0; white-space: nowrap; }
+.chart-legend .you { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--navy); }
+.chart-legend .you i { width: 16px; height: 0; border-top: 2.5px dashed var(--navy); }
+
 /* ---------- dialogs ---------- */
 dialog.card-dialog { max-width: 620px; width: calc(100% - 32px); border: 0; border-radius: 18px; padding: 0; box-shadow: 0 20px 60px rgba(11,37,69,.35); }
 dialog.card-dialog.wide { max-width: 720px; }
