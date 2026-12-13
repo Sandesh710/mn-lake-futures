@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Minnesota Lake Climate Futures</title>
   <meta name="description" content="Projected changes in lake temperature and ice for 1,925 Minnesota lakes under four climate scenarios, from FLake simulations.">
+  <meta name="theme-color" content="#0b2545">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b2545'/%3E%3Cpath d='M10 40c6-5 12-5 18 0s12 5 18 0 8-4 8-4v14H10z' fill='%2357b8e6'/%3E%3Cpath d='M32 10v20M23 15l18 10M41 15L23 25' stroke='%23e6f4fb' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -18,63 +19,63 @@
       <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#13315c"/><path d="M10 40c6-5 12-5 18 0s12 5 18 0 8-4 8-4v14H10z" fill="#57b8e6"/><path d="M32 10v20M23 15l18 10M41 15L23 25" stroke="#e6f4fb" stroke-width="3.5" stroke-linecap="round"/></svg>
       <div>
         <h1>Minnesota Lake Climate Futures</h1>
-        <p>Projected lake temperature and ice for 1,925 lakes, 1995–2099</p>
+        <p>How warming changes the temperature and ice of 1,925 lakes, 1995–2099</p>
       </div>
     </div>
     <nav class="topbar-actions" aria-label="Site">
-      <button id="toggle-controls" class="btn on-dark only-mobile" aria-controls="controls" aria-expanded="false">Controls</button>
-      <a class="btn on-dark hide-mobile" id="nav-colab" target="_blank" rel="noopener">Run the model</a>
-      <a class="btn on-dark hide-mobile" id="nav-github" target="_blank" rel="noopener">Code</a>
-      <button id="open-about" class="btn on-dark">About</button>
+      <button id="toggle-controls" class="btn on-dark only-mobile" aria-controls="controls" aria-expanded="false">Map options</button>
+      <button id="open-about" class="btn on-dark">About<span class="hide-mobile">&nbsp;the data</span></button>
+      <a class="btn on-dark hide-mobile" id="nav-colab" target="_blank" rel="noopener">Run FLake yourself ↗</a>
+      <a class="icon-btn on-dark hide-mobile" id="nav-github" target="_blank" rel="noopener" aria-label="Source code on GitHub" title="Source code on GitHub">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      </a>
     </nav>
   </header>
 
   <div id="dev-banner" class="banner" hidden></div>
 
   <main class="layout">
-    <aside id="controls" class="sidebar" aria-label="Map controls">
-      <section class="group">
-        <label for="search" class="label">Find a lake</label>
-        <input id="search" type="search" placeholder="Lake name, county or 8-digit ID" list="lake-list" autocomplete="off">
+    <aside id="controls" class="sidebar" aria-label="Map options">
+      <div class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="search" type="search" placeholder="Search lakes by name or county" list="lake-list" autocomplete="off" aria-label="Find a lake">
         <datalist id="lake-list"></datalist>
+      </div>
+
+      <section class="step" id="climate-controls">
+        <h2 class="step-title"><span>1</span>What to map</h2>
+        <div class="metric-cards" id="metric-cards" role="radiogroup" aria-label="Variable"></div>
+        <details class="extras" id="extras-box">
+          <summary>More indicators <span class="tag">web-app extras</span></summary>
+          <div class="extra-chips" id="extra-chips" role="radiogroup" aria-label="Extra variables"></div>
+        </details>
+        <p class="def" id="metric-def"></p>
+
+        <h2 class="step-title"><span>2</span>Climate scenario</h2>
+        <div class="scen-grid" id="scenario" role="radiogroup" aria-label="Climate scenario"></div>
+
+        <h2 class="step-title"><span>3</span>Time period</h2>
+        <div class="seg" id="period" role="radiogroup" aria-label="Time period"></div>
       </section>
 
-      <section class="group">
-        <span class="label">Map shows</span>
-        <div class="seg seg-3" role="radiogroup" id="mode">
-          <button role="radio" data-value="change" aria-checked="true">Change</button>
-          <button role="radio" data-value="value" aria-checked="false">Projected value</button>
-          <button role="radio" data-value="depth" aria-checked="false">Lake depth</button>
+      <section class="step">
+        <h2 class="step-title"><span>4</span>Color lakes by</h2>
+        <div class="seg" role="radiogroup" id="mode" aria-label="Color lakes by">
+          <button role="radio" data-value="change" aria-checked="true">Change from<br><small>1995–2014</small></button>
+          <button role="radio" data-value="value" aria-checked="false">Period<br><small>average</small></button>
+          <button role="radio" data-value="depth" aria-checked="false">Lake<br><small>depth</small></button>
         </div>
       </section>
 
-      <div id="climate-controls">
-        <section class="group">
-          <span class="label">Climate scenario</span>
-          <div class="seg seg-4" role="radiogroup" id="scenario"></div>
-          <p class="hint" id="scenario-hint"></p>
-        </section>
-
-        <section class="group">
-          <label for="variable" class="label">Variable</label>
-          <select id="variable"></select>
-          <p class="hint" id="variable-hint"></p>
-        </section>
-
-        <section class="group">
-          <span class="label" id="period-label">Period</span>
-          <div class="seg seg-4" role="radiogroup" id="period"></div>
-        </section>
-      </div>
-
-      <section class="group stats" aria-live="polite">
-        <div class="stat"><span id="s-count" class="stat-num">–</span><span class="stat-lbl">lakes shown</span></div>
-        <div class="stat"><span id="s-median" class="stat-num">–</span><span class="stat-lbl" id="s-median-lbl">median</span></div>
-        <p class="hint" id="s-engine"></p>
+      <section class="summary-card" aria-live="polite">
+        <div class="summary-kicker" id="sum-kicker"></div>
+        <div class="summary-big" id="s-median">–</div>
+        <div class="summary-text" id="sum-text"></div>
+        <div class="summary-foot"><b id="s-count">–</b> lakes shown <span id="s-engine"></span></div>
       </section>
 
-      <details class="group fold" id="filters">
-        <summary class="label">Filter lakes</summary>
+      <details class="fold" id="filters">
+        <summary>Filter lakes</summary>
         <div class="fold-body">
           <div class="row2">
             <label>Min depth (m)<input id="f-dmin" type="number" min="0" step="0.5" placeholder="0"></label>
@@ -86,73 +87,73 @@
         </div>
       </details>
 
-      <details class="group fold">
-        <summary class="label">Layers</summary>
+      <details class="fold">
+        <summary>Map layers</summary>
         <div class="fold-body">
-          <label class="toggle"><input type="checkbox" id="l-counties"> County summary <span class="tag">live ArcGIS REST</span></label>
-          <p class="hint" id="county-status">Counties are queried live from the Esri Living Atlas service when switched on.</p>
-          <p class="hint">Zoom in past the county level to see real lake outlines instead of circles.</p>
+          <label class="toggle"><input type="checkbox" id="l-counties"> County medians <span class="tag">live ArcGIS REST</span></label>
+          <p class="hint" id="county-status">County boundaries are queried live from the Esri Living Atlas when switched on.</p>
+          <p class="hint">Zoom in to see each lake's real outline.</p>
         </div>
       </details>
 
       <footer class="side-foot">
-        <p>One climate model (GFDL-ESM4), default lake settings. Model projections, not observations.</p>
-        <p>By <b>Sandesh Dahal</b> · University of Minnesota</p>
+        <p>FLake simulations driven by one climate model (GFDL-ESM4) with default lake settings. These are model projections, not observations.</p>
+        <p>Made by <b>Sandesh Dahal</b>, University of Minnesota</p>
       </footer>
     </aside>
 
     <section class="map-wrap">
       <div id="map" aria-label="Map of Minnesota lakes"></div>
+      <div id="map-title" class="map-title" aria-live="polite"></div>
       <div id="loading" class="loading" role="status"><span class="spinner"></span>Loading 1,925 lakes…</div>
+      <aside id="panel" class="panel" aria-label="Lake details" aria-hidden="true">
+        <div id="panel-body"></div>
+      </aside>
     </section>
-
-    <aside id="panel" class="panel" hidden aria-label="Lake details">
-      <div id="panel-body"></div>
-    </aside>
   </main>
 
   <dialog id="welcome" class="card-dialog">
     <div class="welcome">
       <svg class="logo big" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#13315c"/><path d="M10 40c6-5 12-5 18 0s12 5 18 0 8-4 8-4v14H10z" fill="#57b8e6"/><path d="M32 10v20M23 15l18 10M41 15L23 25" stroke="#e6f4fb" stroke-width="3.5" stroke-linecap="round"/></svg>
       <h2>How will Minnesota's lakes change?</h2>
-      <p>Every lake on this map was simulated day by day from 1950 to 2099 with the FLake lake model, under four climate futures.</p>
+      <p>Each lake on this map was simulated day by day from 1950 to 2099 with the FLake lake model, under four possible climate futures.</p>
       <div class="welcome-facts">
         <div><b>1,925</b><span>lakes</span></div>
         <div><b>4</b><span>climate scenarios</span></div>
         <div><b>105</b><span>years of results</span></div>
       </div>
       <ol>
-        <li>Pick a <b>scenario</b>, a <b>variable</b> and a <b>period</b>.</li>
-        <li><b>Click any lake</b> for its outline, numbers and yearly chart.</li>
-        <li>Filter by depth, size or county; zoom in to see real lake shapes.</li>
+        <li>Choose <b>what to map</b>, a <b>climate scenario</b> and a <b>time period</b>.</li>
+        <li><b>Click a lake</b> to see how it changes, with a chart for every year.</li>
+        <li>Zoom in to see real lake shapes. Filter by depth, size or county.</li>
       </ol>
       <div class="welcome-actions">
         <button class="btn primary" id="welcome-start">Start exploring</button>
-        <label class="toggle hint"><input type="checkbox" id="welcome-hide"> Don't show again</label>
+        <label class="toggle hint"><input type="checkbox" id="welcome-hide"> Don't show this again</label>
       </div>
     </div>
   </dialog>
 
-  <dialog id="about" class="card-dialog">
+  <dialog id="about" class="card-dialog wide">
     <div class="about-body">
-      <button class="panel-close" id="close-about" aria-label="Close">×</button>
-      <h2>About this explorer</h2>
-      <p>Each lake was simulated with <b>FLake</b>, a one-dimensional lake model with a mixed layer, a thermocline, snow and ice, and bottom-sediment heat exchange, using a Python implementation of the model. Daily weather comes from the <b>GFDL-ESM4</b> climate model (NASA NEX-GDDP-CMIP6, downscaled). Every run starts on 1 January 1950, warms up through 1994, simulates the 1995–2014 baseline, and continues 2015–2099 under each scenario.</p>
-      <h3>What the map shows</h3>
+      <button class="panel-close dark" id="close-about" aria-label="Close">×</button>
+      <h2>About the data</h2>
+      <p>Each lake was simulated with <b>FLake</b>, a one-dimensional lake model with a mixed layer, a thermocline, snow and ice, and bottom-sediment heat exchange, using the Python implementation in <a id="about-github" target="_blank" rel="noopener">FLake Explorer</a>. Daily weather comes from the <b>GFDL-ESM4</b> climate model (NASA NEX-GDDP-CMIP6, downscaled). Each run starts on 1 January 1950, warms up through 1994, simulates the 1995–2014 baseline, and continues 2015–2099 under each scenario.</p>
+      <h3>Variables</h3>
+      <dl class="defs" id="defs"></dl>
+      <h3>Periods and statistics</h3>
       <ul>
-        <li><b>Change</b> = mean over the selected period minus the 1995–2014 mean. Periods: near 2020–2040, mid 2050–2070, end 2080–2099. <b>Projected value</b> = the period mean itself.</li>
-        <li><b>Open-water temperature</b>: mean mixed-layer temperature over all ice-free days of the year. A longer ice-free season adds cool spring and autumn days, so this mean can fall even while summers warm.</li>
-        <li><b>Open-water duration</b>: all ice-free days in the calendar year.</li>
-        <li><b>Ice-on / ice-off</b>: start of the first, and end of the last, ice cover lasting 3 or more days (ice ≥ 1 cm), counted per July–June winter. Winters without lasting ice have no dates; they are left out, never counted as zero.</li>
-        <li><b>Extras</b> (ice-cover days, maximum ice thickness, June–August surface temperature) are additional descriptors for this web app and are not part of the model explorer's standard statistics.</li>
-        <li>Colors use the same class breaks for every scenario and period, so maps can be compared directly. The bars in the legend count the lakes in each class.</li>
+        <li>Baseline 1995–2014; near term 2020–2040; mid-century 2050–2070; end of century 2080–2099; full future 2015–2099.</li>
+        <li><b>Change</b> = period mean minus 1995–2014 mean, using the years (or winters) with a defined value. <b>Trend</b> = Sen's slope over 2015–2099.</li>
+        <li>Ice dates are counted on a July–June winter and labelled by the winter's ending year. Dates use a 365-day calendar (no 29 February).</li>
+        <li>Map colors use the same classes for every scenario and period, so maps can be compared directly.</li>
       </ul>
       <h3>Accuracy</h3>
-      <p>Baseline means, 2015–2099 changes, valid-year counts and Sen slopes shown here were checked against the model explorer's own statistics code; they agree to the stored precision (0.001). Lake outlines are simplified for the web (about 3 m tolerance); the model uses the recorded lake area and depth.</p>
+      <p>Baseline means, changes, valid-year counts and Sen slopes on this site were checked against FLake Explorer's own statistics code and agree to the stored precision (0.001). Lake outlines are simplified for the web; the model uses the recorded lake area and depth.</p>
       <h3>Limits</h3>
-      <p>One climate model and default lake settings. Results are model projections, not observations. Lake depth is the mean depth used by the model.</p>
+      <p>One climate model and default lake settings. Results are model projections, not observations.</p>
       <h3>Run your own experiment</h3>
-      <p>The full model, with adjustable lake settings, runs in Google Colab: <a id="about-colab" target="_blank" rel="noopener">open FLake Explorer in Colab</a> · <a id="about-github" target="_blank" rel="noopener">model code</a>.</p>
+      <p>The full model, with adjustable lake settings, runs in Google Colab: <a id="about-colab" target="_blank" rel="noopener">open FLake Explorer in Colab</a>.</p>
       <h3>Data and services</h3>
       <ul id="services-list"></ul>
       <h3>Credits</h3>
