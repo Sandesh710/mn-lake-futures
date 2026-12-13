@@ -10,7 +10,7 @@ window.APP_CONFIG = {
 
   // Phase B: base URL of the pygeoapi FLake service (OGC API - Features + Processes), e.g.
   // 'https://mn-lake-flake.onrender.com'. Leave null to hide the 'Try your own settings' section.
-  flakeService: null,
+  flakeService: 'https://mn-lake-flake-200276465385.us-central1.run.app',
 
   siteRepo: 'https://github.com/Sandesh710/mn-lake-futures',
   colabUrl: 'https://colab.research.google.com/github/Sandesh710/flake-explorer/blob/main/Run_FLake.ipynb',
