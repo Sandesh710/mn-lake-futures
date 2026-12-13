@@ -49,32 +49,89 @@ Example run:
 curl -X POST http://localhost:8080/processes/flake-lake-simulation/execution -H "Content-Type: application/json" -d "{\"inputs\": {\"lake_id\": \"10000200\", \"scenario\": \"ssp245\", \"mean_depth_m\": 3}}"
 ```
 
-## Deploy for free on Render (no credit card)
+## Deployed on Google Cloud Run
 
-Free instances have 0.1 CPU and 512 MB RAM and sleep after 15 minutes without traffic
-(about one minute to wake). A full run takes about 20 s on one CPU and about 75 s on 0.1 CPU;
-the web page shows a running timer and polls the job.
+The live service runs at <https://mn-lake-flake-200276465385.us-central1.run.app>
+(project `gis5574sandesh`, region `us-central1`, service `mn-lake-flake`).
 
-1. Make sure the `service/` folder and `.dockerignore` are in the GitHub repository.
-2. Sign in at render.com with GitHub.
-3. **New → Web Service**, choose the `mn-lake-futures` repository.
-4. Settings:
-   - Language / Runtime: **Docker**
-   - Branch: `main`
-   - Dockerfile path: `service/Dockerfile`
-   - Docker build context: `.` (the repository root)
-   - Instance type: **Free**
-   - Health check path: `/conformance`
-5. Environment variable: `PYGEOAPI_SERVER_URL` = your service address, e.g. `https://mn-lake-flake.onrender.com`
-   (the address Render shows at the top of the service page; no trailing slash).
-6. Create the service and wait for the first build (about 5–10 minutes).
-7. Check `https://<your-service>/processes/flake-lake-simulation` in a browser.
-8. Put the address in `js/config.js` → `flakeService: 'https://<your-service>'` and commit.
+Settings: 2 vCPU, 2 GiB memory, 2 Gunicorn workers, 300 s request timeout,
+**minimum 0 instances** (it scales to zero when nobody is using it) and a small maximum, so cost
+stays within the free tier. CPU stays allocated while an instance is up (`--no-cpu-throttling`)
+because asynchronous jobs keep computing after the first response has been sent. A run takes
+about 15–25 s; after a quiet period the first request also waits 5–20 s for the container to start.
 
-The page pings the service when it opens, so a sleeping instance starts waking while the visitor
-explores. Before a live demo, open the service address once a minute or two ahead.
+### How it was deployed (Google Cloud Shell)
+
+Run these one at a time in Cloud Shell, from a fresh clone of this repository.
+
+```bash
+git clone https://github.com/Sandesh710/mn-lake-futures.git && cd mn-lake-futures
+```
+
+```bash
+gcloud config set project YOUR_PROJECT_ID
+```
+
+```bash
+gcloud services enable run.googleapis.com artifactregistry.googleapis.com
+```
+
+```bash
+gcloud artifacts repositories create mn-lake --repository-format=docker --location=us-central1
+```
+
+```bash
+gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
+```
+
+```bash
+docker build -f service/Dockerfile -t us-central1-docker.pkg.dev/$(gcloud config get-value project)/mn-lake/flake:v1 .
+```
+
+```bash
+docker push us-central1-docker.pkg.dev/$(gcloud config get-value project)/mn-lake/flake:v1
+```
+
+```bash
+gcloud run deploy mn-lake-flake --image us-central1-docker.pkg.dev/$(gcloud config get-value project)/mn-lake/flake:v1 --region us-central1 --allow-unauthenticated --cpu 2 --memory 2Gi --no-cpu-throttling --min-instances 0 --max-instances 1 --timeout 300 --set-env-vars WSGI_WORKERS=2
+```
+
+The deploy prints the service URL. Tell pygeoapi its public address, so links and job
+locations point to it rather than to `localhost`:
+
+```bash
+gcloud run services update mn-lake-flake --region us-central1 --update-env-vars PYGEOAPI_SERVER_URL=https://YOUR-SERVICE-URL
+```
+
+Finally put the same address in `js/config.js` → `flakeService: 'https://YOUR-SERVICE-URL'` and commit.
+Check `https://YOUR-SERVICE-URL/processes/flake-lake-simulation` in a browser.
+
+To ship a code change, build and push with a new tag (`flake:v2`) and run the deploy command
+again with that tag.
+
+### Monitoring and cost
+
+- Cloud Console → **Cloud Run → mn-lake-flake → Metrics**: "Container instance count" is 0 while
+  idle and 1 while in use. **Logs** shows each request and model run.
+- Cloud Console → **Billing → Reports** shows spending; a budget alert is set as a safety net.
+- The web page pings the service when it opens, so a sleeping instance starts waking while the
+  visitor explores. Before a live demo, open the service address a few minutes ahead.
+
+### Turning it off
+
+```bash
+gcloud run services delete mn-lake-flake --region us-central1
+```
+
+```bash
+gcloud artifacts repositories delete mn-lake --location us-central1
+```
+
+Then set `flakeService: null` in `js/config.js`; the website keeps working without the
+"Try your own settings" section.
 
 ## Other hosts
 
-The image listens on `$PORT` (default 8080), so it also runs on Google Cloud Run, Azure Container
-Apps, Koyeb, Fly.io or a university VM. On hosts with 2+ vCPU and 1 GB+, set `WSGI_WORKERS=2`.
+The image listens on `$PORT` (default 8080), so it also runs on Render, Azure Container Apps,
+Koyeb, Fly.io or a university VM. Very small free instances (for example 0.1 CPU) work but a run
+takes over a minute. On hosts with 2+ vCPU and 1 GB+, set `WSGI_WORKERS=2`.
